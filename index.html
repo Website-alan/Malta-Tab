@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MaltaTab | Student Finance & Expense Sharing</title>
+    <!-- Google Fonts: Plus Jakarta Sans for UI & numbers, Outfit for headings -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for clean, modern Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Firebase SDK (Compat Version for standard JS) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation (Desktop) -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-coins gold-text animate-pulse"></i>
+                </div>
+                <h2>Malta<span>Tab</span></h2>
+            </div>
+            
+            <nav class="nav-links">
+                <button class="nav-btn active" data-view="dashboard">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button class="nav-btn" data-view="groups">
+                    <i class="fa-solid fa-users"></i>
+                    <span>Shared Groups</span>
+                </button>
+                <button class="nav-btn" data-view="analytics">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Analytics</span>
+                </button>
+                <button class="nav-btn" data-view="guide">
+                    <i class="fa-solid fa-compass"></i>
+                    <span>Malta Guide</span>
+                </button>
+                <button class="nav-btn" data-view="profile">
+                    <i class="fa-solid fa-user"></i>
+                    <span>My Profile</span>
+                </button>
+
+                <button class="nav-btn" id="logout-sidebar-btn" style="margin-top: auto; color: var(--red);">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>Logout</span>
+                </button>
+            </nav>
+            
+            <div class="exchange-rate-card">
+                <div class="rate-header">
+                    <span>EUR to INR Rate</span>
+                    <button id="refresh-rate-btn"><i class="fa-solid fa-rotate"></i></button>
+                </div>
+                <div class="rate-value">€1 = ₹<span id="rate-value-text">90.00</span></div>
+                <div class="rate-status">Mock conversion rate</div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="welcome">
+                    <h1>Malti pocket companion <span id="header-sync-indicator" class="hidden" style="font-size: 14px; color: var(--gold); vertical-align: middle;" title="Cloud Sync Active"><i class="fa-solid fa-cloud"></i></span></h1>
+                    <p id="current-date-str">Loading date...</p>
+                </div>
+                <div class="header-clocks">
+                    <div class="clock-card malta-clock">
+                        <div class="clock-dot"></div>
+                        <div class="clock-info">
+                            <span class="clock-label">Malta Time</span>
+                            <span class="clock-time" id="clock-malta">--:--:--</span>
+                        </div>
+                    </div>
+                    <div class="clock-card india-clock">
+                        <div class="clock-dot"></div>
+                        <div class="clock-info">
+                            <span class="clock-label">India Time</span>
+                            <span class="clock-time" id="clock-india">--:--:--</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="user-profile">
+                    <div class="currency-toggle-wrapper">
+                        <span class="label">Show in:</span>
+                        <div class="currency-switch">
+                            <button id="currency-eur-btn" class="active">EUR (€)</button>
+                            <button id="currency-inr-btn">INR (₹)</button>
+                        </div>
+                    </div>
+                    <button class="btn mobile-top-logout" id="logout-top-btn" style="background: transparent; border: 1px solid rgba(231, 29, 54, 0.3); color: var(--red); border-radius: 20px; padding: 4px 12px; display: none; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </div>
+            </header>
+
+            <!-- Views -->
+            <!-- 1. DASHBOARD VIEW -->
+            <section id="dashboard-view" class="app-view active">
+                <!-- Announcement Banner -->
+                <div id="system-announcement-banner" class="announcement-banner hidden" style="margin-bottom: 20px;"></div>
+
+                <!-- STUDENT DASHBOARD CONTENT -->
+                <div id="student-dashboard-content">
+                    <div class="dashboard-grid">
+                        <!-- Balance Summary Card -->
+                        <div class="glass-card balance-summary">
+                            <h3>Available Balance</h3>
+                            <div class="balance-display">
+                                <span class="currency-symbol">€</span><span id="net-balance-text">0.00</span>
+                            </div>
+                            <div class="balance-sub">
+                                <span class="sub-wallet eur-wallet">
+                                    <i class="fa-solid fa-euro-sign"></i> EUR Wallet: <strong id="eur-wallet-text">€0.00</strong>
+                                </span>
+                                <span class="sub-wallet inr-wallet">
+                                    <i class="fa-solid fa-indian-rupee-sign"></i> INR Wallet: <strong id="inr-wallet-text">₹0.00</strong>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Budget Tracker Ring -->
+                        <div class="glass-card budget-card">
+                            <h3>Monthly Limit</h3>
+                            <div class="budget-ring-container">
+                                <svg class="progress-ring" width="160" height="160">
+                                    <circle class="progress-ring-bg" stroke="#102a43" stroke-width="12" fill="transparent" r="65" cx="80" cy="80"/>
+                                    <circle class="progress-ring-bar" stroke="url(#goldGradient)" stroke-width="12" fill="transparent" r="65" cx="80" cy="80"/>
+                                    <defs>
+                                        <linearGradient id="goldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stop-color="#FFD700" />
+                                            <stop offset="100%" stop-color="#D4AF37" />
+                                        </linearGradient>
+                                    </defs>
+                                </svg>
+                                <div class="budget-ring-text">
+                                    <span id="budget-percentage">0%</span>
+                                    <small>Spent</small>
+                                </div>
+                            </div>
+                            <div class="budget-details">
+                                <div class="budget-metric">
+                                    <span class="label">Spent:</span>
+                                    <span id="spent-budget-text">€0.00</span>
+                                </div>
+                                <div class="budget-metric">
+                                    <span class="label">Limit:</span>
+                                    <button id="edit-budget-btn"><span id="limit-budget-text">€350.00</span> <i class="fa-solid fa-pen"></i></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- quick stats -->
+                        <div class="stats-row">
+                            <div class="glass-card stat-item income-stat">
+                                <div class="stat-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
+                                <div class="stat-info">
+                                    <small>Income</small>
+                                    <h4 id="total-income-text">€0.00</h4>
+                                </div>
+                            </div>
+                            <div class="glass-card stat-item expense-stat">
+                                <div class="stat-icon"><i class="fa-solid fa-arrow-trend-down"></i></div>
+                                <div class="stat-info">
+                                    <small>Expenses</small>
+                                    <h4 id="total-expense-text">€0.00</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="view-split-row">
+                        <!-- Transactions List -->
+                        <div class="glass-card transactions-section">
+                            <div class="card-header">
+                                <h3>Transactions Log</h3>
+                                <button class="btn btn-primary btn-sm" id="open-add-tx-modal-btn">
+                                    <i class="fa-solid fa-plus"></i> Add Transaction
+                                </button>
+                            </div>
+                            <div class="transaction-filters">
+                                <button class="tx-filter-btn active" data-filter="all">All</button>
+                                <button class="tx-filter-btn" data-filter="income">Income</button>
+                                <button class="tx-filter-btn" data-filter="expense">Expense</button>
+                            </div>
+                            <div class="transactions-list-container">
+                                <ul id="transactions-list" class="transactions-list">
+                                    <!-- Dynamic entries -->
+                                </ul>
+                                <div id="empty-tx-message" class="empty-state">
+                                    <i class="fa-solid fa-receipt"></i>
+                                    <p>No transactions added yet.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Malta quick tips -->
+                        <div class="glass-card quick-tips-section">
+                            <h3>Maltese Budget Tips</h3>
+                            <div class="tip-carousel" id="tip-carousel-container">
+                                <!-- Dynamic single tip -->
+                            </div>
+                            <button class="btn btn-secondary btn-full text-center" id="go-to-guide-btn">
+                                View Full Student Guide <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUPER ADMIN DASHBOARD CONTENT -->
+                <div id="admin-dashboard-content">
+                    <div class="admin-header-row">
+                        <div>
+                            <h2>Super Admin Application Dashboard</h2>
+                            <p style="color:var(--text-secondary); font-size:13px; margin-top:2px;">Overview of student registrations, active roommates groups, and split spending volume.</p>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" id="admin-dashboard-refresh-btn"><i class="fa-solid fa-rotate"></i> Refresh Stats</button>
+                    </div>
+
+                    <div class="admin-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-bottom: 24px;">
+                        <div class="glass-card" style="padding: 24px; display: flex; align-items: center; gap: 16px;">
+                            <div style="font-size: 32px; color: var(--accent-gold);"><i class="fa-solid fa-users"></i></div>
+                            <div>
+                                <small style="color: var(--text-secondary); font-size: 12px; display: block; margin-bottom: 4px;">Registered Student Users</small>
+                                <h3 id="admin-stat-users" style="font-size: 28px; font-weight: 700;">0</h3>
+                            </div>
+                        </div>
+                        <div class="glass-card" style="padding: 24px; display: flex; align-items: center; gap: 16px;">
+                            <div style="font-size: 32px; color: #4cc9f0;"><i class="fa-solid fa-people-group"></i></div>
+                            <div>
+                                <small style="color: var(--text-secondary); font-size: 12px; display: block; margin-bottom: 4px;">Active Roommate Groups</small>
+                                <h3 id="admin-stat-groups" style="font-size: 28px; font-weight: 700;">0</h3>
+                            </div>
+                        </div>
+                        <div class="glass-card" style="padding: 24px; display: flex; align-items: center; gap: 16px;">
+                            <div style="font-size: 32px; color: var(--accent-gold);"><i class="fa-solid fa-receipt"></i></div>
+                            <div>
+                                <small style="color: var(--text-secondary); font-size: 12px; display: block; margin-bottom: 4px;">Total Recorded Transactions</small>
+                                <h3 id="admin-stat-txs" style="font-size: 28px; font-weight: 700;">0</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- INNER ADMIN TABS -->
+                    <div class="analytics-tabs" style="margin-bottom: 20px; display: flex; background-color: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); border-radius: 30px; padding: 4px;">
+                        <button class="analytics-tab active" id="admin-dashboard-tab-users" style="flex: 1; text-align: center; border-radius: 20px; padding: 10px 16px; font-size:13px; font-weight:600;">
+                            <i class="fa-solid fa-users-gear" style="margin-right: 6px;"></i> Users
+                        </button>
+                        <button class="analytics-tab" id="admin-dashboard-tab-groups" style="flex: 1; text-align: center; border-radius: 20px; padding: 10px 16px; font-size:13px; font-weight:600;">
+                            <i class="fa-solid fa-folder-tree" style="margin-right: 6px;"></i> Groups
+                        </button>
+                        <button class="analytics-tab" id="admin-dashboard-tab-logs" style="flex: 1; text-align: center; border-radius: 20px; padding: 10px 16px; font-size:13px; font-weight:600;">
+                            <i class="fa-solid fa-heart-pulse" style="margin-right: 6px;"></i> System Logs
+                        </button>
+                        <button class="analytics-tab" id="admin-dashboard-tab-announcements" style="flex: 1; text-align: center; border-radius: 20px; padding: 10px 16px; font-size:13px; font-weight:600;">
+                            <i class="fa-solid fa-bullhorn" style="margin-right: 6px;"></i> Broadcast
+                        </button>
+                        <button class="analytics-tab" id="admin-dashboard-tab-profile" style="flex: 1; text-align: center; border-radius: 20px; padding: 10px 16px; font-size:13px; font-weight:600;">
+                            <i class="fa-solid fa-user-gear" style="margin-right: 6px;"></i> Profile
+                        </button>
+                    </div>
+
+                    <!-- ADMIN USERS DIRECTORY SECTION -->
+                    <div id="admin-dashboard-users-sect" class="admin-sect-block">
+                        <div class="admin-controls" style="margin-bottom: 20px; display: flex; gap: 12px; align-items: center; width: 100%;">
+                            <input type="text" id="admin-users-search" class="admin-search-input" placeholder="Search by name, phone, or college..." style="flex: 1; padding: 12px 16px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-glass); color: var(--text-primary); outline: none;">
+                            <button class="btn btn-secondary" id="admin-users-refresh-btn" style="padding: 12px 16px; font-size: 13px;"><i class="fa-solid fa-rotate"></i> Refresh Users</button>
+                        </div>
+                        <div id="admin-users-list" class="admin-grid">
+                            <!-- Dynamic user cards -->
+                        </div>
+                    </div>
+
+                    <!-- ADMIN GROUPS DIRECTORY SECTION -->
+                    <div id="admin-dashboard-groups-sect" class="admin-sect-block hidden">
+                        <div class="admin-controls" style="margin-bottom: 20px; display: flex; gap: 12px; align-items: center; width: 100%;">
+                            <input type="text" id="admin-groups-search" class="admin-search-input" placeholder="Search by group name or description..." style="flex: 1; padding: 12px 16px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-glass); color: var(--text-primary); outline: none;">
+                            <button class="btn btn-secondary" id="admin-groups-refresh-btn" style="padding: 12px 16px; font-size: 13px;"><i class="fa-solid fa-rotate"></i> Refresh Groups</button>
+                        </div>
+                        <div id="admin-groups-list" class="admin-grid">
+                            <!-- Dynamic group cards -->
+                        </div>
+                    </div>
+
+                    <!-- ADMIN PROFILE SECTION -->
+                    <div id="admin-dashboard-profile-sect" class="admin-sect-block hidden" style="max-width: 600px; margin: 0 auto;">
+                        <form id="admin-own-profile-form">
+                            <div class="glass-card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+                                <div style="display: flex; align-items: center; gap: 16px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 16px;">
+                                    <div class="admin-card-avatar" style="width: 55px; height: 55px; font-size: 24px; background: linear-gradient(135deg, var(--accent-gold), #ffb703); color:#1a1a2e; display:flex; align-items:center; justify-content:center; border-radius:50%;">A</div>
+                                    <div>
+                                        <h3 style="margin:0; font-size:18px;">Super Admin Account</h3>
+                                        <p style="color:var(--text-secondary); font-size:12px; margin-top:2px; margin-bottom:0;"><i class="fa-solid fa-shield-halved"></i> App Security Credentials</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="admin-profile-name">Full Name</label>
+                                    <input type="text" id="admin-profile-name" class="admin-search-input" required style="width:100%; box-sizing:border-box;">
+                                </div>
+                                <div class="form-row" style="display: flex; gap: 12px; flex-wrap: wrap;">
+                                    <div class="form-group" style="flex: 1; min-width: 200px;">
+                                        <label for="admin-profile-phone">Phone Number (Database Key)</label>
+                                        <input type="text" id="admin-profile-phone" class="admin-search-input" readonly style="width:100%; box-sizing:border-box; background:rgba(255,255,255,0.02); color:var(--text-secondary);">
+                                    </div>
+                                    <div class="form-group" style="flex: 1; min-width: 200px;">
+                                        <label for="admin-profile-password">Password</label>
+                                        <div class="password-input-container" style="position: relative; width: 100%;">
+                                            <input type="password" id="admin-profile-password" class="admin-search-input" required style="width:100%; box-sizing:border-box; padding-right: 40px;">
+                                            <button type="button" class="pwd-toggle-icon" onclick="window.toggleFieldPasswordVisibility('admin-profile-password')" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; outline: none; z-index: 10;"><i class="fa-solid fa-eye"></i></button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="admin-profile-college">College / Department</label>
+                                    <input type="text" id="admin-profile-college" class="admin-search-input" style="width:100%; box-sizing:border-box;">
+                                </div>
+                                <div class="form-group">
+                                    <label for="admin-profile-email">Email Address</label>
+                                    <input type="email" id="admin-profile-email" class="admin-search-input" style="width:100%; box-sizing:border-box;">
+                                </div>
+                                <div class="form-group">
+                                    <label for="admin-profile-address">Accommodation Address</label>
+                                    <input type="text" id="admin-profile-address" class="admin-search-input" style="width:100%; box-sizing:border-box;">
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary" style="width:100%; padding: 12px; margin-top: 8px;"><i class="fa-solid fa-floppy-disk"></i> Save Profile Changes</button>
+                                <button type="button" id="logout-admin-btn" class="btn" style="width:100%; padding: 12px; margin-top: 8px; background-color: rgba(231, 29, 54, 0.1); color: var(--red); border: 1px solid rgba(231, 29, 54, 0.3);"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                            </div>
+                        </form>
+
+                        <div class="glass-card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px; margin-top: 24px; border-color: rgba(231, 29, 54, 0.3);">
+                            <h3 style="margin:0; font-size:16px; color: var(--red); display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-triangle-exclamation"></i> System Maintenance</h3>
+                            <p style="color: var(--text-secondary); font-size:12px; margin:0; line-height:1.4;">
+                                Permanently delete all registered students and active roommate group records from the cloud. The default Super Admin credentials will be preserved. This action is irreversible.
+                            </p>
+                            <button type="button" class="btn btn-secondary" id="admin-db-reset-btn" style="border-color: rgba(231, 29, 54, 0.4); color: var(--red) !important; font-weight: 600; width:100%;"><i class="fa-solid fa-trash-can"></i> Reset & Wipe Database</button>
+                        </div>
+                    </div>
+
+                    <!-- ADMIN LOGS SECTION -->
+                    <div id="admin-dashboard-logs-sect" class="admin-sect-block hidden">
+                        <div class="admin-controls" style="margin-bottom: 20px; display: flex; gap: 12px; align-items: center; width: 100%;">
+                            <button class="btn btn-secondary" id="admin-logs-refresh-btn" style="padding: 12px 16px; font-size: 13px;"><i class="fa-solid fa-rotate"></i> Refresh Logs</button>
+                            <button class="btn" id="admin-logs-clear-btn" style="padding: 12px 16px; font-size: 13px; background-color: rgba(231, 29, 54, 0.1); color: var(--red); border: 1px solid rgba(231, 29, 54, 0.3);"><i class="fa-solid fa-trash-can"></i> Clear Diagnostics Logs</button>
+                        </div>
+                        <div class="glass-card" style="padding: 24px;">
+                            <h3 style="margin-top:0; margin-bottom:16px; font-size:16px; display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-heart-pulse" style="color:var(--red);"></i> Diagnostics & Error Logs</h3>
+                            <div class="log-list" id="admin-logs-list">
+                                <div style="color:var(--text-secondary); font-style:italic; padding:20px; text-align:center;">No system logs found.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ADMIN ANNOUNCEMENTS SECTION -->
+                    <div id="admin-dashboard-announcements-sect" class="admin-sect-block hidden" style="max-width: 600px; margin: 0 auto;">
+                        <form id="admin-announcement-form">
+                            <div class="glass-card" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+                                <div style="display: flex; align-items: center; gap: 16px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 16px;">
+                                    <div class="admin-card-avatar" style="width: 55px; height: 55px; font-size: 24px; background: linear-gradient(135deg, var(--accent-blue), #4361ee); color:#fff; display:flex; align-items:center; justify-content:center; border-radius:50%;"><i class="fa-solid fa-bullhorn"></i></div>
+                                    <div>
+                                        <h3 style="margin:0; font-size:18px;">Global Broadcast System</h3>
+                                        <p style="color:var(--text-secondary); font-size:12px; margin-top:2px; margin-bottom:0;">Publish messages directly to student user dashboards</p>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="broadcast-message">Announcement Message</label>
+                                    <textarea id="broadcast-message" class="admin-search-input" required placeholder="Type the announcement details here..." style="width:100%; box-sizing:border-box; min-height:100px; resize:vertical; padding:12px;"></textarea>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="broadcast-type">Banner Theme</label>
+                                    <select id="broadcast-type" class="admin-search-input" style="width:100%; box-sizing:border-box; background: rgba(0,0,0,0.3); padding:10px 12px; color: var(--text-primary);">
+                                        <option value="info">💡 Info Accent (Blue)</option>
+                                        <option value="warning">⚠️ Alert Accent (Gold)</option>
+                                        <option value="success">✅ Success Accent (Green)</option>
+                                    </select>
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary" style="width:100%; padding: 12px; margin-top: 8px;"><i class="fa-solid fa-paper-plane"></i> Publish Broadcast Announcement</button>
+                                <button type="button" id="broadcast-clear-btn" class="btn" style="width:100%; padding: 12px; margin-top: 8px; background-color: rgba(231, 29, 54, 0.1); color: var(--red); border: 1px solid rgba(231, 29, 54, 0.3);"><i class="fa-solid fa-ban"></i> Deactivate Current Announcement</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. GROUPS VIEW -->
+            <section id="groups-view" class="app-view">
+                <div class="groups-header">
+                    <div class="header-text">
+                        <h2>Expense Sharing Groups</h2>
+                        <p>Split flat rent, water, electricity, and groceries with roommates.</p>
+                    </div>
+                    <button class="btn btn-primary" id="open-create-group-modal-btn">
+                        <i class="fa-solid fa-plus"></i> Create New Group
+                    </button>
+                </div>
+
+                <div class="groups-grid" id="groups-grid-container">
+                    <!-- Dynamic group cards -->
+                </div>
+
+                <div id="empty-groups-message" class="empty-state">
+                    <i class="fa-solid fa-people-group"></i>
+                    <p>You are not in any expense groups. Create one above to start splitting!</p>
+                </div>
+
+                <!-- Single Group Ledger Panel (Hidden by default, shown when group is selected) -->
+                <div id="group-ledger-panel" class="glass-card group-ledger-panel hidden">
+                    <div class="ledger-header">
+                        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                            <button class="btn-back" id="close-ledger-btn" style="margin-bottom:0;"><i class="fa-solid fa-chevron-left"></i> Back to Groups</button>
+                            <button class="btn btn-secondary btn-sm" id="delete-group-btn" style="border-color: rgba(231, 29, 54, 0.2); color: var(--red) !important;"><i class="fa-solid fa-trash-can"></i> Delete Group</button>
+                            <button class="btn btn-secondary btn-sm hidden" id="exit-group-btn" style="border-color: rgba(231, 29, 54, 0.2); color: var(--red) !important;"><i class="fa-solid fa-right-from-bracket"></i> Exit Group</button>
+                        </div>
+                        <h2 id="ledger-group-title">Group Title</h2>
+                        <p id="ledger-group-desc">Group Description</p>
+                    </div>
+
+                    <div class="ledger-grid">
+                        <!-- Group Members & Debts -->
+                        <div class="ledger-sidebar">
+                            <div class="sidebar-block">
+                                <div class="block-header">
+                                    <h4>Members</h4>
+                                    <button class="btn btn-secondary btn-xs" id="add-member-btn"><i class="fa-solid fa-plus"></i> Add</button>
+                                </div>
+                                <ul id="ledger-members-list" class="members-list">
+                                    <!-- Dynamic members -->
+                                </ul>
+                            </div>
+
+                            <div class="sidebar-block">
+                                <h4>Settlement Balance</h4>
+                                <div id="ledger-balances-container" class="balances-container">
+                                    <!-- Dynamic balances ("Rahul owes Sarah €15") -->
+                                </div>
+                                <div class="share-actions">
+                                    <button class="btn btn-whatsapp btn-full" id="whatsapp-share-btn">
+                                        <i class="fa-brands fa-whatsapp"></i> Share on WhatsApp
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Group Ledger transactions -->
+                        <div class="ledger-content">
+                            <div class="card-header">
+                                <h4>Shared Expenses</h4>
+                                <button class="btn btn-primary btn-sm" id="open-add-group-expense-btn">
+                                    <i class="fa-solid fa-file-invoice-dollar"></i> Add Expense
+                                </button>
+                            </div>
+                            <div class="ledger-list-container">
+                                <ul id="ledger-expenses-list" class="ledger-expenses-list">
+                                    <!-- Dynamic entries -->
+                                </ul>
+                                <div id="empty-ledger-message" class="empty-state">
+                                    <i class="fa-solid fa-scale-balanced"></i>
+                                    <p>No shared expenses yet. All settled!</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. ANALYTICS VIEW -->
+            <section id="analytics-view" class="app-view">
+                <div class="analytics-header">
+                    <h2>Financial Analytics</h2>
+                    <div class="analytics-tabs">
+                        <button class="analytics-tab active" data-chart="daily">Daily Spending</button>
+                        <button class="analytics-tab" data-chart="monthly">Monthly Income vs Exp</button>
+                        <button class="analytics-tab" data-chart="yearly">Category Breakdown</button>
+                    </div>
+                </div>
+
+                <div class="glass-card chart-container">
+                    <div class="chart-header">
+                        <h3 id="chart-title">Daily Spending (Current Month)</h3>
+                        <span class="chart-currency-label">Amounts shown in <strong id="chart-currency-text">EUR (€)</strong></span>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <!-- Custom high quality canvas for beautiful charting -->
+                        <canvas id="financial-canvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Category Spent Trackers Card -->
+                <div class="glass-card category-trackers-card" style="margin-bottom: 24px;">
+                    <div class="card-header" style="margin-bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;">
+                        <h3><i class="fa-solid fa-list-check"></i> Category Spending Trackers</h3>
+                        <span class="small" style="color:var(--text-secondary)">Manage and track category budgets for the current month. Click the limit amount to edit.</span>
+                    </div>
+                    <div class="trackers-grid" id="category-trackers-list">
+                        <!-- Dynamic progress bars -->
+                    </div>
+                </div>
+
+                <div class="glass-card spending-insights">
+                    <h3>Financial Insights</h3>
+                    <ul id="insights-list" class="insights-list">
+                        <!-- Dynamic generated financial insights -->
+                    </ul>
+                </div>
+            </section>
+
+            <!-- 4. MALTA GUIDE VIEW -->
+            <section id="guide-view" class="app-view">
+                <div class="guide-header">
+                    <h2>Malta Student Financial Guide</h2>
+                    <p>Essential money-saving guides for international students relocating to Malta.</p>
+                </div>
+
+                <div class="guide-grid">
+                    <!-- Tallinja card info -->
+                    <div class="glass-card guide-card">
+                        <div class="guide-badge gold-bg">Transportation</div>
+                        <h3><i class="fa-solid fa-bus"></i> Free Tallinja Card Guide</h3>
+                        <p>Since 2022, public bus transport is free for all residents, including students, holding a Tallinja Card. However, registration is required.</p>
+                        <ul>
+                            <li><strong>Setup Cost:</strong> €15.00 application fee + €5.20 postage.</li>
+                            <li><strong>Requirement:</strong> Maltese phone number or proof of University enrolment.</li>
+                            <li><strong>Savings:</strong> Saves you €26.00 per month on bus fares!</li>
+                        </ul>
+                        <a href="https://www.publictransport.com.mt/en/register-now" target="_blank" class="btn btn-secondary btn-sm btn-full text-center">
+                            Apply for Tallinja <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        </a>
+                    </div>
+
+                    <!-- ARMS Billing info -->
+                    <div class="glass-card guide-card">
+                        <div class="guide-badge green-bg">Utilities</div>
+                        <h3><i class="fa-solid fa-bolt"></i> ARMS Utility Rates Warning</h3>
+                        <p>Water and electricity bills in Malta are issued by ARMS Ltd. If your landlord registers your apartment under "Domestic" instead of "Residential", you pay 30% higher tariffs!</p>
+                        <ul>
+                            <li><strong>Residential Rate:</strong> 10.47c per kWh (lower rate).</li>
+                            <li><strong>Domestic Rate:</strong> 13.00c per kWh + higher service fee.</li>
+                            <li><strong>Student Tip:</strong> Request your landlord to fill out **Form H** with your name to shift to Residential rates.</li>
+                        </ul>
+                        <button class="btn btn-secondary btn-sm btn-full ARMS-calc-trigger" id="open-arms-calculator">
+                            Calculate Utility Estimate <i class="fa-solid fa-calculator"></i>
+                        </button>
+                    </div>
+
+                    <!-- Grocery Shopping info -->
+                    <div class="glass-card guide-card">
+                        <div class="guide-badge blue-bg">Groceries</div>
+                        <h3><i class="fa-solid fa-cart-shopping"></i> Lidl & Eurospin Budget Hacks</h3>
+                        <p>Food prices can vary greatly. Welbees and Valyou are mid-to-high tier. For budget shopping, target hard discounters.</p>
+                        <ul>
+                            <li><strong>Hard Discounters:</strong> Lidl (Qormi, Santa Venera, Luqa) and Eurospin (Mosta).</li>
+                            <li><strong>Local Grocers:</strong> Good for fresh fruits and vegetables (often cheaper than supermarkets).</li>
+                            <li><strong>Estimated Cost:</strong> A single student can live comfortably on €120 - €150/month in groceries using Lidl.</li>
+                        </ul>
+                    </div>
+
+                    <!-- Rent Location info -->
+                    <div class="glass-card guide-card">
+                        <div class="guide-badge purple-bg">Housing</div>
+                        <h3><i class="fa-solid fa-house"></i> Renting: Msida vs Sliema</h3>
+                        <p>Housing will be your biggest expense in Malta. Choosing the location wisely saves thousands.</p>
+                        <ul>
+                            <li><strong>Msida / Gzira / San Gwann:</strong> Walkable to the University of Malta. Flat-shares range €350 - €500/month.</li>
+                            <li><strong>Sliema / St. Julians:</strong> High tourist areas. Flat-shares range €500 - €800/month.</li>
+                            <li><strong>Student Tip:</strong> Live in Msida/Gzira to save €150/month in rent and avoid commuting traffic.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Utilities Calculator Section (collapsible modal style widget) -->
+                <div class="glass-card utilities-calculator hidden" id="arms-calculator-widget">
+                    <div class="card-header">
+                        <h3>Maltese ARMS Tariff Estimator</h3>
+                        <button class="close-calc-btn" id="close-arms-calculator"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <p class="small">Estimate your monthly utility bill based on consumption numbers.</p>
+                    <div class="calc-row">
+                        <div class="form-group">
+                            <label for="calc-electricity">Electricity Used (kWh per month)</label>
+                            <input type="number" id="calc-electricity" value="150" min="0">
+                            <small>Avg. student flat uses ~150 kWh per person</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="calc-water">Water Used (m³ per month)</label>
+                            <input type="number" id="calc-water" value="3" min="0">
+                            <small>Avg. student uses ~3 m³ per month</small>
+                        </div>
+                    </div>
+                    <div class="calc-type">
+                        <label>Billing Type:</label>
+                        <div class="calc-radio-group">
+                            <label><input type="radio" name="billing-rate" value="residential" checked> Residential (Registered - Cheaper)</label>
+                            <label><input type="radio" name="billing-rate" value="domestic"> Domestic (Unregistered - 30% Extra)</label>
+                        </div>
+                    </div>
+                    <div class="calc-result-box">
+                        <div class="result-item">
+                            <span>Estimated Monthly Cost:</span>
+                            <strong id="arms-calc-total">€26.85</strong>
+                        </div>
+                        <p class="warning-text text-amber hidden" id="arms-calc-warning">
+                            <i class="fa-solid fa-triangle-exclamation"></i> You pay €7.40 more per month on domestic rates! Ask your landlord to register you.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. PROFILE VIEW -->
+            <section id="profile-view" class="app-view">
+                <div class="profile-header">
+                    <h2>My Student Profile</h2>
+                    <p>Manage your details and export simple text finance summaries.</p>
+                </div>
+                
+                <div class="profile-grid">
+                    <!-- Profile Card -->
+                    <div class="glass-card profile-info-card">
+                        <div class="profile-avatar-row">
+                            <div class="profile-avatar" id="profile-avatar-initial">A</div>
+                            <div class="profile-title-block">
+                                <h3 id="profile-name-display">Alan</h3>
+                                <p class="student-badge"><i class="fa-solid fa-graduation-cap"></i> International Student</p>
+                            </div>
+                            <button class="btn btn-secondary btn-xs" id="open-edit-profile-btn" style="margin-left: auto;"><i class="fa-solid fa-pen"></i> Edit</button>
+                        </div>
+                        
+                        <div class="profile-details-list">
+                            <div class="detail-item">
+                                <span class="label"><i class="fa-solid fa-school"></i> College:</span>
+                                <span class="val" id="profile-college-display">University of Malta (UM)</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="label"><i class="fa-solid fa-envelope"></i> Email:</span>
+                                <span class="val" id="profile-email-display">alan.student@um.edu.mt</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="label"><i class="fa-solid fa-phone"></i> Malta Mobile:</span>
+                                <span class="val" id="profile-malta-phone-display">+356 9912 3456</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="label"><i class="fa-solid fa-phone"></i> India Mobile:</span>
+                                <span class="val" id="profile-india-phone-display">+91 98765 43210</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="label"><i class="fa-solid fa-map-location-dot"></i> Address:</span>
+                                <span class="val" id="profile-address-display">Msida, Malta (Near UM Campus)</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="label"><i class="fa-solid fa-users"></i> Groups:</span>
+                                <span class="val" id="profile-groups-count-display">0</span>
+                            </div>
+                        </div>
+                        <div class="profile-actions" style="margin-top: 20px; border-top: 1px solid var(--border-glass); padding-top: 16px; display: flex;">
+                            <button class="btn btn-secondary btn-full btn-sm" id="logout-profile-btn" style="border-color: rgba(231, 29, 54, 0.3); color: var(--red); font-weight: 600;"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                            <button class="btn btn-secondary btn-full btn-sm" id="reset-app-btn" style="border-color: rgba(231, 29, 54, 0.15); color: rgba(231, 29, 54, 0.6); font-weight: 500;"><i class="fa-solid fa-trash-arrow-up"></i> Reset Data</button>
+                        </div>
+                    </div>
+
+                    <!-- Cloud Sync Card -->
+                    <div class="glass-card sync-card" style="margin-top: 24px;">
+                        <h3><i class="fa-solid fa-cloud-arrow-up"></i> Multi-Device Cloud Sync</h3>
+                        <p class="small" style="color:var(--text-secondary); margin-bottom: 12px; font-size:12px; line-height:1.4;">Share and sync your data in real-time across multiple devices using a shared Sync Code.</p>
+                        
+                        <div class="form-group" style="margin-bottom: 12px;">
+                            <label for="sync-code-input">Shared Sync Code</label>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="text" id="sync-code-input" placeholder="e.g. malta-flat-2026" style="padding: 8px 12px; font-size: 13px;">
+                                <button class="btn btn-primary btn-sm" id="connect-sync-btn" style="padding: 8px 16px; font-size: 12px; display:inline-flex; align-items:center; gap:6px;"><i class="fa-solid fa-link"></i> Connect</button>
+                            </div>
+                        </div>
+                        
+                        <div id="sync-status-row" class="hidden" style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-secondary); border-top: 1px solid var(--border-glass); padding-top: 10px; margin-top: 10px;">
+                            <span>Status: <strong id="sync-status-text" class="gold-text">Connected</strong></span>
+                            <button id="manual-sync-btn" class="btn btn-secondary btn-xs" style="padding: 2px 8px; border-radius: 12px; font-size:10px; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-rotate"></i> Sync Now</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Text Summary Card -->
+                    <div class="glass-card profile-summary-card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-file-text"></i> Financial Summary (Simple Text)</h3>
+                            <button class="btn btn-secondary btn-sm" id="copy-summary-btn">
+                                <i class="fa-solid fa-copy"></i> Copy Text
+                            </button>
+                        </div>
+                        <div class="summary-text-wrapper">
+                            <textarea id="financial-simple-text" readonly></textarea>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 6 & 7 (DELETED AND INTEGRATED TO DASHBOARD) -->
+        </main>
+
+        <!-- Bottom Navigation (Mobile View) -->
+        <nav class="bottom-nav">
+            <button class="bottom-nav-btn active" data-view="dashboard">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
+            </button>
+            <button class="bottom-nav-btn" data-view="groups">
+                <i class="fa-solid fa-users"></i>
+                <span>Groups</span>
+            </button>
+            <button class="bottom-nav-btn" data-view="analytics">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Analytics</span>
+            </button>
+            <button class="bottom-nav-btn" data-view="guide">
+                <i class="fa-solid fa-compass"></i>
+                <span>Guide</span>
+            </button>
+            <button class="bottom-nav-btn" data-view="profile">
+                <i class="fa-solid fa-user"></i>
+                <span>Profile</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- MODALS -->
+    
+    <!-- 1. ADD TRANSACTION MODAL -->
+    <div class="modal-overlay hidden" id="add-tx-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Add Personal Transaction</h3>
+                <button class="modal-close-btn" data-close="add-tx-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="add-tx-form">
+                <div class="form-group">
+                    <label for="tx-title">Description</label>
+                    <input type="text" id="tx-title" placeholder="e.g. Lidl Groceries, Tallinja top-up, Part-time job" required>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="tx-amount">Amount</label>
+                        <input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="0.00" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="tx-currency">Currency</label>
+                        <select id="tx-currency">
+                            <option value="EUR">EUR (€)</option>
+                            <option value="INR">INR (₹)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="tx-type">Transaction Type</label>
+                        <select id="tx-type">
+                            <option value="expense">Expense</option>
+                            <option value="income">Income</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="tx-category">Category</label>
+                        <select id="tx-category">
+                            <option value="Rent">Rent</option>
+                            <option value="Utilities">Utilities (ARMS)</option>
+                            <option value="Groceries">Groceries</option>
+                            <option value="Tuition">Tuition Fees</option>
+                            <option value="Leisure">Leisure & Food</option>
+                            <option value="Travel">Travel / Flight</option>
+                            <option value="Income">Salary / Income</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="tx-date">Date</label>
+                    <input type="date" id="tx-date" required>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close="add-tx-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Transaction</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. CREATE GROUP MODAL -->
+    <div class="modal-overlay hidden" id="create-group-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Create Expense Sharing Group</h3>
+                <button class="modal-close-btn" data-close="create-group-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="create-group-form">
+                <div class="form-group">
+                    <label for="group-name">Group Name</label>
+                    <input type="text" id="group-name" placeholder="e.g. Msida Flatmates 3, Gozo Weekend trip" required>
+                </div>
+                <div class="form-group">
+                    <label for="group-description">Description</label>
+                    <input type="text" id="group-description" placeholder="e.g. Utility sharing and rent splitting">
+                </div>
+                    <div class="form-group">
+                        <label>Group Members</label>
+                        <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                            <input type="text" id="group-member-name-input" placeholder="Name (e.g. Benny)" style="flex: 2; padding: 8px 12px; font-size:13px; margin-bottom:0;">
+                            <input type="text" id="group-member-phone-input" placeholder="Phone (e.g. 9526992297)" style="flex: 2; padding: 8px 12px; font-size:13px; margin-bottom:0;">
+                            <button type="button" class="btn btn-secondary btn-sm" id="add-group-member-btn" style="flex: 1;"><i class="fa-solid fa-plus"></i> Add</button>
+                        </div>
+                        <div class="split-members-checklist" id="create-group-members-list" style="max-height: 120px; padding: 8px; border: 1px dashed var(--border-glass); border-radius: var(--radius-md);">
+                            <!-- Added members list chips -->
+                        </div>
+                    </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close="create-group-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Group</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. ADD GROUP MEMBER MODAL -->
+    <div class="modal-overlay hidden" id="add-member-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Add Group Member</h3>
+                <button class="modal-close-btn" data-close="add-member-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+                <form id="add-member-form">
+                    <div class="form-group">
+                        <label for="member-name-input">Member Name</label>
+                        <input type="text" id="member-name-input" placeholder="e.g. Benny" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="member-phone-input">Phone Number</label>
+                        <input type="text" id="member-phone-input" placeholder="e.g. 9526992297" required>
+                    </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close="add-member-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Member</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. ADD GROUP EXPENSE MODAL -->
+    <div class="modal-overlay hidden" id="add-group-expense-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Add Group Expense</h3>
+                <button class="modal-close-btn" data-close="add-group-expense-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="add-group-expense-form">
+                <div class="form-group">
+                    <label for="g-expense-title">Description</label>
+                    <input type="text" id="g-expense-title" placeholder="e.g. Lidl supermarket purchase, ARMS water bill" required>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="g-expense-amount">Amount</label>
+                        <input type="number" id="g-expense-amount" step="0.01" min="0.01" placeholder="0.00" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="g-expense-currency">Currency</label>
+                        <select id="g-expense-currency">
+                            <option value="EUR">EUR (€)</option>
+                            <option value="INR">INR (₹)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="g-expense-payer">Paid By</label>
+                        <select id="g-expense-payer">
+                            <!-- Dynamic populated list of members -->
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="g-expense-category">Category</label>
+                        <select id="g-expense-category">
+                            <option value="Groceries">Groceries</option>
+                            <option value="Rent">Rent</option>
+                            <option value="Utilities">Utilities (ARMS)</option>
+                            <option value="Leisure">Leisure & Food</option>
+                            <option value="Travel">Travel</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Splitting distribution check list -->
+                <div class="form-group">
+                    <label>Split details (equally among checked members)</label>
+                    <div class="split-members-checklist" id="g-expense-split-checklist">
+                        <!-- Dynamic list of checkboxes -->
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close="add-group-expense-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Group Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. EDIT BUDGET LIMIT MODAL -->
+    <div class="modal-overlay hidden" id="edit-budget-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Set Monthly Budget Limit</h3>
+                <button class="modal-close-btn" data-close="edit-budget-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="edit-budget-form">
+                <div class="form-group">
+                    <label for="budget-limit-input">Budget Limit Amount</label>
+                    <input type="number" id="budget-limit-input" step="10" min="10" required>
+                    <small>Set in your primary display currency (EUR or INR).</small>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close="edit-budget-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Limit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. EDIT PROFILE MODAL -->
+    <div class="modal-overlay hidden" id="edit-profile-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Edit Student Profile</h3>
+                <button class="modal-close-btn" data-close="edit-profile-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="edit-profile-form">
+                <div class="form-group">
+                    <label for="edit-profile-name">Name</label>
+                    <input type="text" id="edit-profile-name" placeholder="Alan" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-profile-college">College / University</label>
+                    <input type="text" id="edit-profile-college" placeholder="University of Malta" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-profile-email">Email Address</label>
+                    <input type="email" id="edit-profile-email" placeholder="alan@um.edu.mt" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit-profile-malta-phone">Malta Mobile</label>
+                        <input type="text" id="edit-profile-malta-phone" placeholder="+356 ..." required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-profile-india-phone">India Mobile</label>
+                        <input type="text" id="edit-profile-india-phone" placeholder="+91 ..." required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="edit-profile-address">Accommodation Address</label>
+                    <input type="text" id="edit-profile-address" placeholder="Msida, Malta" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close="edit-profile-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 7. EDIT CATEGORY LIMIT MODAL -->
+    <div class="modal-overlay hidden" id="edit-cat-limit-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Set Category Limit</h3>
+                <button class="modal-close-btn" data-close="edit-cat-limit-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="edit-cat-limit-form">
+                <input type="hidden" id="edit-cat-limit-name">
+                <div class="form-group">
+                    <label id="edit-cat-limit-label">Limit for Category</label>
+                    <input type="number" id="edit-cat-limit-input" step="10" min="0" required>
+                    <small>Set limit in your active display currency. Setting to 0 disables progress warning.</small>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close="edit-cat-limit-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Limit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- USER LOGIN / REGISTER OVERLAY -->
+    <div class="modal-overlay" id="auth-overlay">
+        <div class="modal-card" style="max-width: 400px; padding: 36px 30px;">
+            <div class="auth-brand" style="text-align: center; margin-bottom: 24px;">
+                <i class="fa-solid fa-coins gold-text animate-pulse" style="font-size: 32px; margin-bottom: 8px;"></i>
+                <h2 style="font-family: var(--font-heading); font-size: 24px;">Malta<span>Tab</span></h2>
+                <p class="small" style="color: var(--text-secondary); margin-top: 4px;">Student Expense Tracker & Cloud Sharing</p>
+            </div>
+            
+            <div class="analytics-tabs" style="margin-bottom: 24px; display: flex; background-color: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); border-radius: 30px; padding: 4px;">
+                <button class="analytics-tab active" id="auth-tab-login" style="flex: 1; text-align: center; border-radius: 20px;">Sign In</button>
+                <button class="analytics-tab" id="auth-tab-register" style="flex: 1; text-align: center; border-radius: 20px;">Register</button>
+            </div>
+            
+            <!-- Login Form -->
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-phone">Phone Number</label>
+                    <input type="text" id="login-phone" placeholder="e.g. 9526992297" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <div class="password-input-container" style="position: relative; width: 100%;">
+                        <input type="password" id="login-password" placeholder="••••••••" required style="padding-right: 40px; width: 100%; box-sizing: border-box;">
+                        <button type="button" class="pwd-toggle-icon" onclick="window.toggleFieldPasswordVisibility('login-password')" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; outline: none; z-index: 10;"><i class="fa-solid fa-eye"></i></button>
+                    </div>
+                </div>
+                <div id="login-error-msg" class="hidden" style="color: var(--red); font-size: 12px; margin-bottom: 12px; text-align: center; font-weight: 500;"></div>
+                <button type="submit" class="btn btn-primary btn-full" style="margin-top: 10px;"><i class="fa-solid fa-right-to-bracket"></i> Sign In</button>
+
+            </form>
+            
+            <!-- Register Form (Hidden by default) -->
+            <form id="register-form" class="hidden">
+                <div class="form-group">
+                    <label for="register-name">Full Name</label>
+                    <input type="text" id="register-name" placeholder="e.g. Benny" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-phone">Phone Number</label>
+                    <input type="text" id="register-phone" placeholder="e.g. 9526992297" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-password">Password</label>
+                    <div class="password-input-container" style="position: relative; width: 100%;">
+                        <input type="password" id="register-password" placeholder="Create Password" required style="padding-right: 40px; width: 100%; box-sizing: border-box;">
+                        <button type="button" class="pwd-toggle-icon" onclick="window.toggleFieldPasswordVisibility('register-password')" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; outline: none; z-index: 10;"><i class="fa-solid fa-eye"></i></button>
+                    </div>
+                    <!-- Password strength hints -->
+                    <div id="password-strength-hints" class="hidden" style="font-size: 11px; color: var(--text-secondary); margin-top: 6px; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-glass); border-radius: 8px;">
+                        <span id="hint-length" style="color: var(--red); display: flex; align-items: center; gap: 6px; font-weight: 500;"><i class="fa-solid fa-circle-xmark"></i> At least 6 characters</span>
+                        <span id="hint-letter" style="color: var(--red); display: flex; align-items: center; gap: 6px; font-weight: 500;"><i class="fa-solid fa-circle-xmark"></i> At least 1 letter (a-z, A-Z)</span>
+                        <span id="hint-number" style="color: var(--red); display: flex; align-items: center; gap: 6px; font-weight: 500;"><i class="fa-solid fa-circle-xmark"></i> At least 1 number (0-9)</span>
+                        <span id="hint-sign" style="color: var(--red); display: flex; align-items: center; gap: 6px; font-weight: 500;"><i class="fa-solid fa-circle-xmark"></i> At least 1 sign (special character)</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="register-confirm-password">Confirm Password</label>
+                    <div class="password-input-container" style="position: relative; width: 100%;">
+                        <input type="password" id="register-confirm-password" placeholder="Confirm Password" required style="padding-right: 40px; width: 100%; box-sizing: border-box;">
+                        <button type="button" class="pwd-toggle-icon" onclick="window.toggleFieldPasswordVisibility('register-confirm-password')" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; outline: none; z-index: 10;"><i class="fa-solid fa-eye"></i></button>
+                    </div>
+                    <!-- Password match hint -->
+                    <div id="password-match-hint" class="hidden" style="font-size: 11px; color: var(--text-secondary); margin-top: 6px; padding: 8px 12px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-glass); border-radius: 8px;">
+                        <span id="hint-match" style="color: var(--red); display: flex; align-items: center; gap: 6px; font-weight: 500;"><i class="fa-solid fa-circle-xmark"></i> Passwords do not match</span>
+                    </div>
+                </div>
+                <div id="register-error-msg" class="hidden" style="color: var(--red); font-size: 12px; margin-bottom: 12px; text-align: center; font-weight: 500;"></div>
+                <button type="submit" id="register-submit-btn" class="btn btn-primary btn-full" disabled style="margin-top: 10px;"><i class="fa-solid fa-user-plus"></i> Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SUPER ADMIN EDIT USER MODAL -->
+    <div class="modal-overlay hidden" id="admin-edit-user-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Edit User Profile</h3>
+                <button class="modal-close-btn" data-close="admin-edit-user-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="admin-edit-user-form">
+                <input type="hidden" id="admin-edit-user-orig-phone">
+                
+                <div class="form-group">
+                    <label for="admin-edit-user-name">Full Name</label>
+                    <input type="text" id="admin-edit-user-name" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="admin-edit-user-phone">Phone Number (Database Key)</label>
+                        <input type="text" id="admin-edit-user-phone" required readonly style="background: rgba(255,255,255,0.02); color: var(--text-secondary);">
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-edit-user-password">Password</label>
+                        <div class="password-input-container" style="position: relative; width: 100%;">
+                            <input type="password" id="admin-edit-user-password" required style="padding-right: 40px; width: 100%; box-sizing: border-box;">
+                            <button type="button" class="pwd-toggle-icon" onclick="window.toggleFieldPasswordVisibility('admin-edit-user-password')" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; outline: none; z-index: 10;"><i class="fa-solid fa-eye"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="admin-edit-user-college">College / University</label>
+                    <input type="text" id="admin-edit-user-college">
+                </div>
+                <div class="form-group">
+                    <label for="admin-edit-user-email">Email Address</label>
+                    <input type="email" id="admin-edit-user-email">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="admin-edit-user-malta-phone">Malta Mobile</label>
+                        <input type="text" id="admin-edit-user-malta-phone">
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-edit-user-india-phone">India Mobile</label>
+                        <input type="text" id="admin-edit-user-india-phone">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="admin-edit-user-address">Accommodation Address</label>
+                    <input type="text" id="admin-edit-user-address">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close="admin-edit-user-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SUPER ADMIN USER DETAILS MODAL -->
+    <div class="modal-overlay hidden" id="admin-user-details-modal" style="z-index: 1100;">
+        <div class="modal-card" style="max-width: 650px; width: 90%;">
+            <div class="modal-header">
+                <h3 id="admin-details-user-name">User Details</h3>
+                <button class="modal-close-btn" data-close="admin-user-details-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto; padding: 20px 0;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding: 0 24px;">
+                    <div id="admin-details-avatar" class="admin-card-avatar" style="width: 50px; height: 50px; font-size: 22px;">U</div>
+                    <div>
+                        <h4 id="admin-details-name" style="font-size: 18px; font-weight:600;">Alan Benny</h4>
+                        <p style="color:var(--text-secondary); font-size:13px;"><i class="fa-solid fa-phone"></i> <span id="admin-details-phone">9778011694</span></p>
+                    </div>
+                </div>
+
+                <div class="analytics-tabs" style="margin-bottom: 20px; margin-left: 24px; margin-right: 24px; display: flex; background-color: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); border-radius: 30px; padding: 4px;">
+                    <button class="analytics-tab active" id="admin-details-tab-info" style="flex: 1; text-align: center; border-radius: 20px; padding: 6px 12px; font-size:12px;">Profile Info</button>
+                    <button class="analytics-tab" id="admin-details-tab-groups" style="flex: 1; text-align: center; border-radius: 20px; padding: 6px 12px; font-size:12px;">Linked Groups</button>
+                    <button class="analytics-tab" id="admin-details-tab-txs" style="flex: 1; text-align: center; border-radius: 20px; padding: 6px 12px; font-size:12px;">Transactions Log</button>
+                </div>
+
+                <!-- Info Block -->
+                <div id="admin-details-block-info" class="details-tab-block" style="padding: 0 24px;">
+                    <div class="admin-card-body" style="gap: 12px;">
+                        <div class="detail-row"><span class="label">College:</span><span class="val" id="det-college">-</span></div>
+                        <div class="detail-row"><span class="label">Email:</span><span class="val" id="det-email">-</span></div>
+                        <div class="detail-row"><span class="label">Malta Mobile:</span><span class="val" id="det-malta-phone">-</span></div>
+                        <div class="detail-row"><span class="label">India Mobile:</span><span class="val" id="det-india-phone">-</span></div>
+                        <div class="detail-row"><span class="label">Address:</span><span class="val" id="det-address">-</span></div>
+                        <div class="detail-row"><span class="label">Password:</span><span class="val" id="det-password" style="font-family:monospace; font-weight:700;">-</span></div>
+                        <div class="detail-row"><span class="label">Monthly Budget Limit:</span><span class="val" id="det-budget">-</span></div>
+                    </div>
+                </div>
+
+                <!-- Groups Block -->
+                <div id="admin-details-block-groups" class="details-tab-block hidden" style="padding: 0 24px;">
+                    <div style="font-weight: 500; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px;">Active Memberships:</div>
+                    <ul id="admin-details-groups-list" class="members-list" style="max-height: 250px; overflow-y: auto;">
+                        <!-- Dynamic list of groups -->
+                    </ul>
+                </div>
+
+                <!-- Transactions Block -->
+                <div id="admin-details-block-txs" class="details-tab-block hidden" style="padding: 0 24px;">
+                    <div style="font-weight: 500; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px;">Personal Transactions Log:</div>
+                    <div style="max-height: 250px; overflow-y: auto;">
+                        <ul id="admin-details-txs-list" class="transactions-list">
+                            <!-- Dynamic list of transactions -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:16px; margin-top:0;">
+                <button type="button" class="btn btn-secondary" data-close="admin-user-details-modal">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SUPER ADMIN GROUP DETAILS MODAL -->
+    <div class="modal-overlay hidden" id="admin-group-details-modal" style="z-index: 1100;">
+        <div class="modal-card" style="max-width: 650px; width: 90%;">
+            <div class="modal-header">
+                <h3 id="admin-details-group-name-title">Group Details</h3>
+                <button class="modal-close-btn" data-close="admin-group-details-modal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body" style="max-height: 70vh; overflow-y: auto; padding: 20px 0;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding: 0 24px;">
+                    <div id="admin-group-details-avatar" class="admin-card-avatar" style="width: 50px; height: 50px; font-size: 22px; background: linear-gradient(135deg, #4cc9f0, #4361ee); color:#fff; display:flex; align-items:center; justify-content:center; border-radius:50%;">G</div>
+                    <div>
+                        <h4 id="admin-group-details-name" style="font-size: 18px; font-weight:600;">Group Name</h4>
+                        <p style="color:var(--text-secondary); font-size:13px;"><i class="fa-solid fa-hashtag"></i> ID: <span id="admin-group-details-id">g_123</span></p>
+                    </div>
+                </div>
+
+                <div class="analytics-tabs" style="margin-bottom: 20px; margin-left: 24px; margin-right: 24px; display: flex; background-color: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); border-radius: 30px; padding: 4px;">
+                    <button class="analytics-tab active" id="admin-group-tab-info" style="flex: 1; text-align: center; border-radius: 20px; padding: 6px 12px; font-size:12px;">Overview</button>
+                    <button class="analytics-tab" id="admin-group-tab-members" style="flex: 1; text-align: center; border-radius: 20px; padding: 6px 12px; font-size:12px;">Active Members</button>
+                    <button class="analytics-tab" id="admin-group-tab-expenses" style="flex: 1; text-align: center; border-radius: 20px; padding: 6px 12px; font-size:12px;">Expenses Ledger</button>
+                </div>
+
+                <!-- Overview Block -->
+                <div id="admin-group-block-info" class="group-tab-block" style="padding: 0 24px;">
+                    <div class="admin-card-body" style="gap: 12px;">
+                        <div class="detail-row"><span class="label">Description:</span><span class="val" id="det-group-desc">-</span></div>
+                        <div class="detail-row"><span class="label">Creator Phone:</span><span class="val" id="det-group-creator">-</span></div>
+                        <div class="detail-row"><span class="label">Total Members:</span><span class="val" id="det-group-member-count">-</span></div>
+                        <div class="detail-row"><span class="label">Total Expense Volume:</span><span class="val" id="det-group-spending" style="color:var(--accent-gold); font-weight:700;">-</span></div>
+                        <div class="detail-row"><span class="label">Expenses Count:</span><span class="val" id="det-group-expense-count">-</span></div>
+                    </div>
+                </div>
+
+                <!-- Members Block -->
+                <div id="admin-group-block-members" class="group-tab-block hidden" style="padding: 0 24px;">
+                    <div style="font-weight: 500; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px;">Active Members:</div>
+                    <ul id="admin-group-members-list" class="members-list" style="max-height: 250px; overflow-y: auto;">
+                        <!-- Dynamic list of group members -->
+                    </ul>
+                </div>
+
+                <!-- Expenses Block -->
+                <div id="admin-group-block-expenses" class="group-tab-block hidden" style="padding: 0 24px;">
+                    <div style="font-weight: 500; font-size: 13px; color: var(--text-secondary); margin-bottom: 8px;">Shared Expenses Ledger:</div>
+                    <div style="max-height: 250px; overflow-y: auto;">
+                        <ul id="admin-group-expenses-list" class="transactions-list">
+                            <!-- Dynamic list of group expenses -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:16px; margin-top:0;">
+                <button type="button" class="btn btn-secondary" data-close="admin-group-details-modal">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CUSTOM UI ELEMENTS -->
+    <div id="toast-container" class="toast-container"></div>
+    
+    <div class="modal-overlay hidden" id="custom-confirm-modal" style="z-index: 2000;">
+        <div class="modal-card" style="max-width: 400px; text-align: center;">
+            <div style="font-size: 32px; color: var(--gold); margin-bottom: 12px;"><i class="fa-solid fa-circle-exclamation"></i></div>
+            <h3 id="custom-confirm-title" style="margin-bottom: 12px; font-size: 18px;">Confirm Action</h3>
+            <p id="custom-confirm-message" style="color: var(--text-secondary); font-size: 14px; margin-bottom: 24px; line-height: 1.5;"></p>
+            <div style="display: flex; gap: 12px; justify-content: center;">
+                <button class="btn btn-secondary" id="custom-confirm-cancel-btn" style="flex: 1;">Cancel</button>
+                <button class="btn btn-primary" id="custom-confirm-ok-btn" style="flex: 1;">Yes, Proceed</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core App Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
